@@ -36,18 +36,39 @@ class AccountTest(TestCase):
             # Add account3 with active membership
             m3 = Membership(500)
 
-            payment1 = StripePayment('tok_stripe_xx1234', datetime(2017, 1, 1), datetime(2017, 1, 31), '500.00',
-                                     datetime(2017, 1, 1))
-            payment2 = StripePayment('tok_stripe_xx1337', datetime(2017, 2, 1), datetime(2017, 2, 28), '500.00',
-                                     datetime(2017, 2, 1))
-            payment3 = StripePayment('tok_stripe_xx1338', datetime(2017, 3, 1),
-                                     datetime.now() + timedelta(days=1), '500.00', datetime(2017, 2, 1))
+            payment1 = StripePayment(
+                'tok_stripe_xx1234', datetime(
+                    2017, 1, 1), datetime(
+                    2017, 1, 31), '500.00', datetime(
+                    2017, 1, 1))
+            payment2 = StripePayment(
+                'tok_stripe_xx1337', datetime(
+                    2017, 2, 1), datetime(
+                    2017, 2, 28), '500.00', datetime(
+                    2017, 2, 1))
+            payment3 = StripePayment(
+                'tok_stripe_xx1338',
+                datetime(
+                    2017,
+                    3,
+                    1),
+                datetime.now() +
+                timedelta(
+                    days=1),
+                '500.00',
+                datetime(
+                    2017,
+                    2,
+                    1))
             session.add_all([m3, payment1, payment2, payment3])
 
         with model_support.run_as(a4):
             # Account 4 with expired membership
-            payment4 = StripePayment('tok_stripe_xx3234', datetime(2017, 1, 1), datetime(2017, 1, 31), '500.00',
-                                     datetime(2017, 1, 1))
+            payment4 = StripePayment(
+                'tok_stripe_xx3234', datetime(
+                    2017, 1, 1), datetime(
+                    2017, 1, 31), '500.00', datetime(
+                    2017, 1, 1))
             session.add_all([payment4])
 
         # Account 5 has no payments
@@ -55,8 +76,20 @@ class AccountTest(TestCase):
         with model_support.run_as(a6):
             # Account 6 renews membership today, but expired some hours ago
             # Verify grace period
-            payment5 = StripePayment('tok_stripe_xx1339', datetime(2017, 3, 1),
-                                     datetime.now() - timedelta(hours=2), '500.00', datetime(2017, 2, 1))
+            payment5 = StripePayment(
+                'tok_stripe_xx1339',
+                datetime(
+                    2017,
+                    3,
+                    1),
+                datetime.now() -
+                timedelta(
+                    hours=2),
+                '500.00',
+                datetime(
+                    2017,
+                    2,
+                    1))
             session.add_all([payment5])
 
         session.flush()

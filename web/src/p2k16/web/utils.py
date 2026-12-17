@@ -25,7 +25,8 @@ def require_circle_membership(circle_name):
                 abort(401)
 
             if not user.is_in_circle(circle_name):
-                error_message = dumps({"message": "You are not a member of circle `{}`, permission denied".format(circle_name)})
+                error_message = dumps(
+                    {"message": "You are not a member of circle `{}`, permission denied".format(circle_name)})
                 res = make_response(error_message, 403)
                 res.headers["content-type"] = "application/vnd.error+json"
                 abort(res)
@@ -109,7 +110,8 @@ class ResourcesTool(object):
 
             child_prefix = "{}.{}".format(prefix, d.name)
             file.write("{} = {{}};\n".format(child_prefix))
-            ResourcesTool.generate(file, depth + 1, child_prefix, d, "{}{}/".format(path, d.name))
+            ResourcesTool.generate(
+                file, depth + 1, child_prefix, d, "{}{}/".format(path, d.name))
 
         return len(dir.files)
 
@@ -229,7 +231,8 @@ class DataServiceTool(object):
 
             middle = '='
             f_args = args + ['payload'] if has_payload else args
-            s += "    this.{} = function ({}) {{\n".format(r.name, ", ".join(f_args))
+            s += "    this.{} = function ({}) {{\n".format(r.name,
+                                                           ", ".join(f_args))
             # s += "    console.log('{}: this', this);\n".format(r.name)
             s += "        var req = {{}};\n".format()
             s += "        req.method = '{}';\n".format(r.method)
@@ -254,7 +257,8 @@ class DataServiceTool(object):
 
                 r_s = "function ({}) {{\n".format(", ".join(r_args))
                 for a in args:
-                    r_s += "  var {} = $route.current.params.{};\n".format(a, a)
+                    r_s += "  var {} = $route.current.params.{};\n".format(
+                        a, a)
 
                 r_s += "  return {}.{}({}).then(function (res) {{ return res.data; }});\n". \
                     format(self.name, r.name, ", ".join(args))

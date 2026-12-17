@@ -53,7 +53,9 @@ def run(df: pandas.DataFrame):
             ax=ax,
             xticks=xtick,
             yticks=ytick)
-    ax.legend(['All members', 'Full members (500kr)', 'Supporting members (300kr)'])
+    ax.legend(['All members',
+               'Full members (500kr)',
+               'Supporting members (300kr)'])
     ax.grid('on', which='minor', axis='x')
     ax.grid('off', which='major', axis='x', linewidth=2)
     ax.grid('on', which='major', axis='y', linewidth=2)

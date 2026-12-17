@@ -168,7 +168,8 @@ def circle_to_json(circle: Circle, include_members=False):
 
     embedded = {}
     if include_members:
-        embedded["members"] = [circle_member_to_json(cm) for cm in circle.members]
+        embedded["members"] = [
+            circle_member_to_json(cm) for cm in circle.members]
 
     if len(embedded):
         d["_embedded"] = embedded
@@ -186,7 +187,11 @@ def account_to_json(account: Account):
     }}
 
 
-def profile_to_json(account: Account, circles: List[Circle], badges: Optional[List[AccountBadge]], full=False, doors=False):
+def profile_to_json(account: Account,
+                    circles: List[Circle],
+                    badges: Optional[List[AccountBadge]],
+                    full=False,
+                    doors=False):
     from .badge_blueprint import badge_to_json
     json = {
         "account": account_to_json(account),
@@ -199,11 +204,13 @@ def profile_to_json(account: Account, circles: List[Circle], badges: Optional[Li
         json["active_member"] = active_member(account)
         json["membership_fee"] = get_membership_fee(account)
         json["has_door_access"] = authz_management.can_haz_door_access(account)
-        json["is_paying_member"] = StripePayment.is_account_paying_member(account.id)
+        json["is_paying_member"] = StripePayment.is_account_paying_member(
+            account.id)
         json["is_employed"] = Company.is_account_employed(account.id)
 
     if doors:
-        json["available_doors"] = [{"key": door.key, "name": door.name} for door in authz_management.available_doors(account)]
+        json["available_doors"] = [{"key": door.key, "name": door.name}
+                                   for door in authz_management.available_doors(account)]
 
     return json
 
@@ -259,7 +266,10 @@ class ReplaceCollectionControl(P2k16Control):
         self.data = data
 
     def to_dict(self):
-        return {"type": "replace-collection", "collection": self.collection, "data": self.data}
+        return {
+            "type": "replace-collection",
+            "collection": self.collection,
+            "data": self.data}
 
 
 class P2k16Response(object):
@@ -292,10 +302,12 @@ def service_authz_login():
     password = request.json["password"]
 
     if not account:
-        logger.info("Login: Bad login attempt, no such user: {}".format(username))
+        logger.info(
+            "Login: Bad login attempt, no such user: {}".format(username))
         raise P2k16UserException("Invalid credentials")
     if not account.valid_password(password):
-        logger.info("Login: Bad login attempt, wrong password: {}".format(username))
+        logger.info(
+            "Login: Bad login attempt, wrong password: {}".format(username))
         raise P2k16UserException("Invalid credentials")
     circles = account_management.get_circles_for_account(account.id)
     badges = badge_management.badges_for_account(account.id)
@@ -335,30 +347,43 @@ def register_account():
 def data_profile_summary_list():
     return _data_profile_list(False)
 
-# This shouldn't return that much data, it should only return circle ids and badge descriptor ids.
+# This shouldn't return that much data, it should only return circle ids
+# and badge descriptor ids.
+
+
 @registry.route('/data/profile')
 def data_profile_list():
     return _data_profile_list(True)
 
+
 def _data_profile_list(full):
-    accounts = {a.id: a for a in Account.all_user_accounts()}  # type:Mapping[int, Account]
+    # type:Mapping[int, Account]
+    accounts = {a.id: a for a in Account.all_user_accounts()}
     account_ids = [a for a in accounts]
     from itertools import groupby
 
-    account_badges = AccountBadge.query.filter(AccountBadge.account_id.in_(account_ids))
+    account_badges = AccountBadge.query.filter(
+        AccountBadge.account_id.in_(account_ids))
     account_badges = sorted(account_badges, key=lambda ab: ab.account_id)
-    badges_by_account = {_id: list(abs) for _id, abs in
-                         groupby(account_badges, lambda ab: ab.account_id)}  # type: Mapping[int, List[AccountBadge]]
+    badges_by_account = {
+        _id: list(abs) for _id,
+        abs in groupby(
+            account_badges,
+            lambda ab: ab.account_id)}  # type: Mapping[int, List[AccountBadge]]
 
     cms = CircleMember.query.filter(CircleMember.account_id.in_(account_ids))
     cms = sorted(cms, key=lambda cm: cm.account_id)
-    cms_by_account = groupby(cms, lambda cm: cm.account_id)  # type: Iterable[(int, List[CircleMember])]
+    # type: Iterable[(int, List[CircleMember])]
+    cms_by_account = groupby(cms, lambda cm: cm.account_id)
 
     circles_by_account = {_id: {cm.circle for cm in cms} for _id, cms in
                           cms_by_account}  # type: Mapping[int, Set[Circle]]
 
-    profiles = [profile_to_json(a, circles_by_account.get(id, []), badges_by_account.get(id, []), full=full) for id, a in
-                accounts.items()]
+    profiles = [
+        profile_to_json(
+            a, circles_by_account.get(
+                id, []), badges_by_account.get(
+                id, []), full=full) for id, a in accounts.items()]
 
     return jsonify(profiles)
 
@@ -421,8 +446,12 @@ def data_account_summary(account_id):
 
     # Add information about membership if current user is in a circle
     admin_circle = Circle.find_by_name('insight-fee')
-    if admin_circle is not None and account_management.is_account_in_circle(flask_login.current_user.account, admin_circle):
-        logger.debug("{} is in circle {}, will add membership and employment info".format(flask_login.current_user.account, admin_circle))
+    if admin_circle is not None and account_management.is_account_in_circle(
+            flask_login.current_user.account, admin_circle):
+        logger.debug(
+            "{} is in circle {}, will add membership and employment info".format(
+                flask_login.current_user.account,
+                admin_circle))
         membership = get_membership(account)
         paying_member = StripePayment.is_account_paying_member(account.id)
         membership_details = {}
@@ -435,8 +464,6 @@ def data_account_summary(account_id):
         summary['membership'] = membership_details
         summary['paying_member'] = paying_member
         summary['employment'] = Company.is_account_employed(account.id)
-
-
 
     return jsonify(summary)
 
@@ -467,7 +494,8 @@ def _manage_circle_membership(create: bool):
 
     if create:
         comment = request.json.get("comment", "")
-        account_management.add_account_to_circle(account, circle, admin, comment)
+        account_management.add_account_to_circle(
+            account, circle, admin, comment)
     else:
         account_management.remove_account_from_circle(account, circle, admin)
 
@@ -487,6 +515,7 @@ def membership_create_checkout_session():
 
     return jsonify(member_create_checkout_session(account, base_url, price_id))
 
+
 @registry.route('/membership/customer-portal', methods=["POST"])
 def membership_customer_portal():
     account = flask_login.current_user.account
@@ -494,14 +523,17 @@ def membership_customer_portal():
 
     return jsonify(member_customer_portal(account, base_url))
 
+
 @registry.route('/membership/tiers')
 def membership_tiers():
     return jsonify(member_get_tiers())
+
 
 @registry.route('/membership/status')
 def membership_status():
     account = flask_login.current_user.account
     return jsonify(member_get_status(account))
+
 
 @registry.route('/membership/retry-payment', methods=["POST"])
 def membership_retry_payment():
@@ -541,14 +573,21 @@ def create_circle():
     username = request.json.get("username", None)
     comment = request.json.get("comment", None)
 
-    c = account_management.create_circle(name, description, comment_required_for_membership, management_style,
-                                         admin_circle_name=admin_circle, username=username, comment=comment)
+    c = account_management.create_circle(
+        name,
+        description,
+        comment_required_for_membership,
+        management_style,
+        admin_circle_name=admin_circle,
+        username=username,
+        comment=comment)
     db.session.commit()
 
     circles = [circle_to_json(c) for c in db.session.query(Circle).all()]
 
-    return jsonify({**circle_to_json(c), **P2k16Response().
-                   add_control(ReplaceCollectionControl("circles", circles)).to_dict()})
+    return jsonify({**circle_to_json(c),
+                    **P2k16Response(). add_control(ReplaceCollectionControl("circles",
+                                                                            circles)).to_dict()})
 
 
 ###############################################################################
@@ -558,7 +597,8 @@ def create_circle():
 @registry.route('/data/company')
 def data_company_list():
     companies = Company.query.all()
-    return jsonify([company_to_json(c, include_employees=False) for c in companies])
+    return jsonify([company_to_json(c, include_employees=False)
+                   for c in companies])
 
 
 @registry.route('/data/company/<int:company_id>')
@@ -571,12 +611,14 @@ def data_company(company_id: int):
     return jsonify(company_to_json(company, include_employees=True))
 
 
-@registry.route('/data/company/<int:company_id>/cmd/add-employee', methods=["POST"])
+@registry.route('/data/company/<int:company_id>/cmd/add-employee',
+                methods=["POST"])
 def data_company_add_employee(company_id):
     return _data_company_change_employee(company_id, True)
 
 
-@registry.route('/data/company/<int:company_id>/cmd/remove-employee', methods=["POST"])
+@registry.route('/data/company/<int:company_id>/cmd/remove-employee',
+                methods=["POST"])
 def data_company_remove_employee(company_id):
     return _data_company_change_employee(company_id, False)
 
@@ -593,7 +635,8 @@ def _data_company_change_employee(company_id, add: bool):
     if add:
         db.session.add(CompanyEmployee(company, account))
     else:
-        ce = CompanyEmployee.find_by_company_and_account(company_id, account_id)
+        ce = CompanyEmployee.find_by_company_and_account(
+            company_id, account_id)
         if ce is None:
             abort(404)
         db.session.delete(ce)
@@ -654,23 +697,30 @@ def _data_company_save():
 def index():
     from .badge_blueprint import badge_description_to_json
     kwargs = {
-        "circles": [circle_to_json(c) for c in Circle.query.all()],
-        "badge_descriptions": [badge_description_to_json(bd) for bd in BadgeDescription.query.all()],
+        "circles": [
+            circle_to_json(c) for c in Circle.query.all()],
+        "badge_descriptions": [
+            badge_description_to_json(bd) for bd in BadgeDescription.query.all()],
         "stripe_pubkey": stripe_pubkey,
-        "gitRevision": current_app.config.get("GIT_REVISION", None)
-    }
+        "gitRevision": current_app.config.get(
+            "GIT_REVISION",
+            None)}
 
     if flask_login.current_user.is_authenticated:
         account = flask_login.current_user.account  # type: Account
         circles = account_management.get_circles_for_account(account.id)
         badges = badge_management.badges_for_account(account.id)
-        circles_with_admin_access = account_management.get_circles_with_admin_access(account.id)
+        circles_with_admin_access = account_management.get_circles_with_admin_access(
+            account.id)
 
-        account_json = profile_to_json(account, circles, badges, full=True, doors=True)
-        circles_with_admin_access_json = [circle_to_json(c) for c in circles_with_admin_access]
+        account_json = profile_to_json(
+            account, circles, badges, full=True, doors=True)
+        circles_with_admin_access_json = [
+            circle_to_json(c) for c in circles_with_admin_access]
 
         kwargs["profile"] = account_json
-        kwargs["circles_with_admin_access"] = [c.id for c in circles_with_admin_access]
+        kwargs["circles_with_admin_access"] = [
+            c.id for c in circles_with_admin_access]
 
     return render_template("index.html", **kwargs)
 
@@ -686,7 +736,10 @@ def login():
     if flask.request.method == 'GET':
         show_message = flask.request.args.get('show_message') or ''
         username = flask.request.args.get('username') or ''
-        return render_template("login.html", show_message=show_message, username=username)
+        return render_template(
+            "login.html",
+            show_message=show_message,
+            username=username)
 
     username = flask.request.form['username']
     account = Account.find_account_by_username(username)
@@ -699,7 +752,11 @@ def login():
         flask_login.login_user(authenticated_account)
         return flask.redirect(flask.url_for('core.index'))
 
-    return flask.redirect(flask.url_for('.login', show_message='bad-login', username=username))
+    return flask.redirect(
+        flask.url_for(
+            '.login',
+            show_message='bad-login',
+            username=username))
 
 
 @registry.route('/service/start-reset-password', methods=['POST'])
@@ -710,7 +767,8 @@ def service_start_reset_password():
     if account:
         db.session.commit()
 
-    response = {"message": "If we found your user in our systems we have sent an email to your registered email."}
+    response = {
+        "message": "If we found your user in our systems we have sent an email to your registered email."}
     return jsonify(response)
 
 
@@ -725,25 +783,29 @@ def service_set_password():
     if not a.valid_password(old_password):
         raise P2k16UserException("Bad password")
     else:
-        account_management.set_password(a, new_password, old_password=old_password)
+        account_management.set_password(
+            a, new_password, old_password=old_password)
         db.session.commit()
 
     return jsonify({})
 
+
 @registry.route('/service/edit-profile', methods=['POST'])
 @validate_schema(edit_profile_form)
 def service_edit_profile():
-    a = flask_login.current_user.account # type: Account
+    a = flask_login.current_user.account  # type: Account
 
     account_management.edit_profile(a, flask.request.json["phone"])
     db.session.commit()
     return jsonify({})
 
+
 @registry.route('/service/recent-events', methods=['GET'])
 def recent_events():
     from datetime import datetime, timedelta
     start = datetime.now() - timedelta(hours=24)
-    return jsonify([e.to_dict() for e in event_management.get_public_recent_events(start)])
+    return jsonify([e.to_dict()
+                   for e in event_management.get_public_recent_events(start)])
 
 
 @core.route('/reset-password-form', methods=['GET'])
@@ -752,9 +814,15 @@ def reset_password_form():
     account = Account.find_account_by_reset_token(reset_token)
 
     if account and account.is_valid_reset_token(reset_token):
-        return render_template("reset-password.html", reset_token=reset_token, account=account_to_json(account))
+        return render_template(
+            "reset-password.html",
+            reset_token=reset_token,
+            account=account_to_json(account))
 
-    return flask.redirect(flask.url_for('.login', show_message='recovery-invalid-request'))
+    return flask.redirect(
+        flask.url_for(
+            '.login',
+            show_message='recovery-invalid-request'))
 
 
 @core.route('/set-new-password', methods=['POST'])
@@ -763,10 +831,14 @@ def set_new_password():
     account = Account.find_account_by_reset_token(reset_token)
 
     if not account or not account.is_valid_reset_token(reset_token):
-        return flask.redirect(flask.url_for('.login', show_message='recovery-invalid-request'))
+        return flask.redirect(
+            flask.url_for(
+                '.login',
+                show_message='recovery-invalid-request'))
 
     new_password = flask.request.form['password']
-    account_management.set_password(account, new_password, reset_token=reset_token)
+    account_management.set_password(
+        account, new_password, reset_token=reset_token)
     db.session.commit()
     return flask.redirect(flask.url_for('core.index'))
 
@@ -798,8 +870,8 @@ def passwd_php():
 
     s = io.StringIO()
     for a in accounts:
-        s.write("{}:{}:{}:{}:{}:/bitraf/home/{}:/bin/bash\n".format(a.username, a.password, a.id, a.id, a.name,
-                                                                    a.username))
+        s.write("{}:{}:{}:{}:{}:/bitraf/home/{}:/bin/bash\n".format(a.username,
+                a.password, a.id, a.id, a.name, a.username))
 
     r = flask.make_response()  # type: flask.Response
     r.content_type = 'text/plain;charset=utf-8'

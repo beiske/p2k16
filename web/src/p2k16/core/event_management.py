@@ -34,7 +34,9 @@ def save_event(event):
     converter = _from_type[type(event)]
 
     if not converter:
-        raise P2k16TechnicalException("Could not find converter for {}".format(type(event)))
+        raise P2k16TechnicalException(
+            "Could not find converter for {}".format(
+                type(event)))
 
     params = event.to_event()
     db.session.add(Event(converter.domain, converter.name, **params))
@@ -83,17 +85,27 @@ def get_tool_recent_events(start: datetime):
 
 
 def get_door_open_events_by_day(start: datetime):
-    return db.session.query(func.date(Event.created_at), func.count(distinct(Event.created_by_id))). \
-        filter((Event.domain == "door") & (Event.name == "open")). \
-        filter(Event.created_at > start). \
-        group_by(func.date(Event.created_at)). \
-        order_by(func.date(Event.created_at)). \
-        all()
+    return db.session.query(
+        func.date(
+            Event.created_at),
+        func.count(
+            distinct(
+                Event.created_by_id))). filter(
+                    (Event.domain == "door") & (
+                        Event.name == "open")). filter(
+                            Event.created_at > start). group_by(
+                                func.date(
+                                    Event.created_at)). order_by(
+                                        func.date(
+                                            Event.created_at)). all()
 
 
 def has_opened_door(account: Account):
     import sqlalchemy
-    q = sqlalchemy.exists().where((Event.created_by == account) & (Event.domain == "door") & (Event.name == "open"))
+    q = sqlalchemy.exists().where(
+        (Event.created_by == account) & (
+            Event.domain == "door") & (
+            Event.name == "open"))
     return db.session.query(q).scalar()
 
 

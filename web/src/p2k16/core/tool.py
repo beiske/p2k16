@@ -16,7 +16,11 @@ class DummyClient(object):
 
 @event_management.converter_for("tool", "checkout")
 class ToolCheckoutEvent(object):
-    def __init__(self, tool_name: str, created_at: Optional[datetime] = None, created_by: Optional[Account] = None):
+    def __init__(
+            self,
+            tool_name: str,
+            created_at: Optional[datetime] = None,
+            created_by: Optional[Account] = None):
         self.tool_name = tool_name
         self.created_at = created_at
         self.created_by = created_by
@@ -26,7 +30,10 @@ class ToolCheckoutEvent(object):
 
     @staticmethod
     def from_event(event: Event) -> "ToolCheckoutEvent":
-        return ToolCheckoutEvent(event.text1, event.created_at, event.created_by)
+        return ToolCheckoutEvent(
+            event.text1,
+            event.created_at,
+            event.created_by)
 
     def to_dict(self):
         return {**event_management.base_dict(self), **{
@@ -39,7 +46,11 @@ class ToolCheckoutEvent(object):
 
 @event_management.converter_for("tool", "checkin")
 class ToolCheckinEvent(object):
-    def __init__(self, tool_name: str, created_at: Optional[datetime] = None, created_by: Optional[Account] = None):
+    def __init__(
+            self,
+            tool_name: str,
+            created_at: Optional[datetime] = None,
+            created_by: Optional[Account] = None):
         self.tool_name = tool_name
         self.created_at = created_at
         self.created_by = created_by
@@ -49,7 +60,10 @@ class ToolCheckinEvent(object):
 
     @staticmethod
     def from_event(event: Event) -> "ToolCheckinEvent":
-        return ToolCheckinEvent(event.text1, event.created_at, event.created_by)
+        return ToolCheckinEvent(
+            event.text1,
+            event.created_at,
+            event.created_by)
 
     def to_dict(self):
         return {**event_management.base_dict(self), **{
@@ -70,7 +84,9 @@ class ToolClient(object):
         self.prefix = cfg["MQTT_PREFIX_TOOL"]
 
         logger.info("Connecting to {}:{}".format(host, port))
-        logger.info("config: username={}, prefix={}".format(username, self.prefix))
+        logger.info(
+            "config: username={}, prefix={}".format(
+                username, self.prefix))
 
         keep_alive = 60
         c = mqtt.Client()
@@ -88,31 +104,43 @@ class ToolClient(object):
     def checkout_tool(self, account: Account, tool: ToolDescription):
         # Check that user has correct circle and is paying member
         if not account_management.is_account_in_circle(account, tool.circle):
-            raise P2k16UserException('{} is not in the {} circle'.format(account.display_name(), tool.circle.name))
+            raise P2k16UserException(
+                '{} is not in the {} circle'.format(
+                    account.display_name(), tool.circle.name))
 
-        if not membership_management.active_member(account) \
-                and len(Company.find_active_companies_with_account(account.id)) == 0:
-            raise P2k16UserException('{} does not have an active membership and is not employed in an active company'.
-                                     format(account.display_name()))
+        if not membership_management.active_member(account) and len(
+                Company.find_active_companies_with_account(account.id)) == 0:
+            raise P2k16UserException(
+                '{} does not have an active membership and is not employed in an active company'. format(
+                    account.display_name()))
 
-        logger.info('Checking out tool. username={}, tool={}'.format(account.username, tool.name))
+        logger.info(
+            'Checking out tool. username={}, tool={}'.format(
+                account.username, tool.name))
 
-        # Verify that tool is not checked out by someone else. Check in first if it is.
+        # Verify that tool is not checked out by someone else. Check in first
+        # if it is.
         checkout = ToolCheckout.find_by_tool(tool)
         if checkout:
             if checkout.account is account:
                 raise P2k16UserException('Tools can only be checked out once.')
 
-            logger.info('Tool checked out by someone else. Assuming control: username={}, tool={}, old_username={}'
-                        .format(account.username, tool.name, checkout.account.name))
+            logger.info(
+                'Tool checked out by someone else. Assuming control: username={}, tool={}, old_username={}' .format(
+                    account.username, tool.name, checkout.account.name))
             self.checkin_tool(checkout.account, checkout.tool_description)
 
         # Make a new checkout reservation
-        event_management.save_event(ToolCheckoutEvent(tool.name, datetime.now(), account))
+        event_management.save_event(
+            ToolCheckoutEvent(
+                tool.name,
+                datetime.now(),
+                account))
         checkout = ToolCheckout(tool, account, datetime.now())
         db.session.add(checkout)
 
-        # Make sure everything has been written to the database before actually opening the door.
+        # Make sure everything has been written to the database before actually
+        # opening the door.
         db.session.flush()
 
         # TODO: move this to a handler that runs after the transaction is done
@@ -127,9 +155,15 @@ class ToolClient(object):
         self._client.publish(topic, payload)
 
     def checkin_tool(self, account: Account, tool: ToolDescription):
-        logger.info('Checking in tool. username={}, tool={}'.format(account.username, tool.name))
+        logger.info(
+            'Checking in tool. username={}, tool={}'.format(
+                account.username, tool.name))
 
-        event_management.save_event(ToolCheckinEvent(tool.name, datetime.now(), account))
+        event_management.save_event(
+            ToolCheckinEvent(
+                tool.name,
+                datetime.now(),
+                account))
         checkout = ToolCheckout.find_by_tool(tool)
         db.session.delete(checkout)
         db.session.flush()
@@ -142,9 +176,8 @@ class ToolClient(object):
 
 def create_client(cfg: Mapping[str, str]) -> ToolClient:
     if "MQTT_HOST" not in cfg:
-        logger.info("No MQTT host configured for door, not starting door mqtt client")
+        logger.info(
+            "No MQTT host configured for door, not starting door mqtt client")
         return DummyClient()
 
     return ToolClient(cfg)
-
-

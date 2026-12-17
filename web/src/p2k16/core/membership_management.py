@@ -10,11 +10,15 @@ from sqlalchemy.orm.exc import NoResultFound
 logger = logging.getLogger(__name__)
 membership_tiers = []
 
+
 def paid_members():
-    return Account.query. \
-        join(StripePayment, StripePayment.created_by_id == Account.id). \
-        filter(StripePayment.end_date >= (datetime.utcnow() - timedelta(days=1))). \
-        all()
+    return Account.query. join(
+        StripePayment,
+        StripePayment.created_by_id == Account.id). filter(
+        StripePayment.end_date >= (
+            datetime.utcnow() -
+            timedelta(
+                days=1))). all()
 
 
 # TODO: Deprecated
@@ -40,7 +44,8 @@ def get_membership(account: Account):
     :param account:
     :return: Membership model
     """
-    return Membership.query.filter(Membership.created_by_id == account.id).one_or_none()
+    return Membership.query.filter(
+        Membership.created_by_id == account.id).one_or_none()
 
 
 def get_membership_fee(account: Account):
@@ -62,7 +67,8 @@ def get_stripe_customer_id(account: Account):
     :param account:
     :return: Stripe customer id
     """
-    customer = StripeCustomer.query.filter(StripeCustomer.created_by_id == account.id).one_or_none()
+    customer = StripeCustomer.query.filter(
+        StripeCustomer.created_by_id == account.id).one_or_none()
     if customer is None:
         return None
     else:
@@ -70,10 +76,14 @@ def get_stripe_customer_id(account: Account):
 
 
 def get_membership_payments(account: Account):
-    return StripePayment.query.filter(StripePayment.created_by_id == account.id).all()
+    return StripePayment.query.filter(
+        StripePayment.created_by_id == account.id).all()
+
 
 def get_membership_month_count(account: Account):
-    return StripePayment.query.filter(StripePayment.created_by_id == account.id).count()
+    return StripePayment.query.filter(
+        StripePayment.created_by_id == account.id).count()
+
 
 def find_account_from_stripe_customer(stripe_customer_id) -> Optional[Account]:
     """
@@ -81,13 +91,18 @@ def find_account_from_stripe_customer(stripe_customer_id) -> Optional[Account]:
     :param stripe_customer_id:
     :return: account
     """
-    sc = StripeCustomer.query.filter(StripeCustomer.stripe_id == stripe_customer_id).one_or_none()
+    sc = StripeCustomer.query.filter(
+        StripeCustomer.stripe_id == stripe_customer_id).one_or_none()
 
-    return Account.find_account_by_id(sc.created_by_id) if sc is not None else None
+    return Account.find_account_by_id(
+        sc.created_by_id) if sc is not None else None
 
 
 def parse_stripe_event(event):
-    logger.info("Received stripe event: id={id}, type={type}".format(id=event.id, type=event.type))
+    logger.info(
+        "Received stripe event: id={id}, type={type}".format(
+            id=event.id,
+            type=event.type))
 
     if event.type == 'invoice.created':
         handle_invoice_created(event)
@@ -124,23 +139,28 @@ def handle_payment_success(event):
         timestamp = datetime.fromtimestamp(event.data.object.created)
 
         # Stripe checkout uses prorations, meaning subscriptions can change in the middle of month
-        # This means negative amounts and multiple lines for each membership period
+        # This means negative amounts and multiple lines for each membership
+        # period
         for item in event.data.object.lines:
             # Add payment for new membership period
-            payment = StripePayment(invoice_id, datetime.fromtimestamp(item.period.start),
-                            datetime.fromtimestamp(item.period.end), item.amount / 100, timestamp)
+            payment = StripePayment(
+                invoice_id, datetime.fromtimestamp(
+                    item.period.start), datetime.fromtimestamp(
+                    item.period.end), item.amount / 100, timestamp)
             db.session.add(payment)
 
         db.session.commit()
 
+
 def handle_payment_failed(event):
     pass
-
 
     """
     After user completes Stripe Checkout session.
     :return:
     """
+
+
 def handle_session_completed(event):
     customer_id = event.data.object.customer
 
@@ -157,33 +177,38 @@ def handle_session_completed(event):
 
     mail.send_new_member(account)
 
-
     """
     Try to charge unpaid invoices if payment method updated
     This allows a member to open doors/use tools right away
     instead of waiting for a smart retry (a few days)
     :return:
     """
+
+
 def handle_payment_method_updated(event):
     stripe_customer_id = event.data.object.customer
 
     if stripe_customer_id is not None:
-        invoices = stripe.Invoice.list(customer=stripe_customer_id, status='open')
+        invoices = stripe.Invoice.list(
+            customer=stripe_customer_id, status='open')
 
         # Get the customers's card
-        payment_methods = stripe.Customer.list_payment_methods(stripe_customer_id)
+        payment_methods = stripe.Customer.list_payment_methods(
+            stripe_customer_id)
 
         # Try to pay open invoices with all available cards
         for invoice in invoices.data:
             for pm in payment_methods.data:
                 try:
-                    invoice = stripe.Invoice.pay(invoice.id, payment_method=pm.id)
+                    invoice = stripe.Invoice.pay(
+                        invoice.id, payment_method=pm.id)
                 except stripe.error.StripeError:
                     # Unable to pay with this card.
                     pass
 
                 if invoice.paid:
                     break
+
 
 def member_get_tiers():
     # Use in-memory cached tiers to avoid stripe delay
@@ -194,7 +219,7 @@ def member_get_tiers():
         products = stripe.Product.list(active=True)
 
         for product in products.data:
-            tier = {} # Membership tier
+            tier = {}  # Membership tier
 
             tier['priceId'] = product.default_price
             tier['name'] = product.name
@@ -212,23 +237,26 @@ def member_get_tiers():
             membership_tiers.append(tier)
 
     except stripe.error.StripeError:
-        raise P2k16UserException("Error reading data from Stripe. Contact kasserer@bitraf.no if the problem persists.")
+        raise P2k16UserException(
+            "Error reading data from Stripe. Contact kasserer@bitraf.no if the problem persists.")
 
     # Return the tiers in descending price order
     membership_tiers.sort(key=lambda x: x.get('price'), reverse=True)
 
     return membership_tiers
 
-
     """
     Get payment status at stripe
     :return:
     """
+
+
 def member_get_status(account):
     status = {}
     status['unpaid_invoice'] = False
     status['subscription_active'] = False
-    status['p2k16_paying_member'] = StripePayment.is_account_paying_member(account.id)
+    status['p2k16_paying_member'] = StripePayment.is_account_paying_member(
+        account.id)
 
     # Get mapping from account to stripe_id
     stripe_customer_id = get_stripe_customer_id(account)
@@ -250,26 +278,29 @@ def member_get_status(account):
 
     return status
 
-
     """
     Try to charge unpaid invoices.
     This allows a member to openm doors/use tools right away
     instead of waiting for a smart retry (a few days)
     :return:
     """
+
+
 def member_retry_payment(account):
     stripe_customer_id = get_stripe_customer_id(account)
 
     status = False
 
     if stripe_customer_id is not None:
-        invoices = stripe.Invoice.list(customer=stripe_customer_id, status='open')
+        invoices = stripe.Invoice.list(
+            customer=stripe_customer_id, status='open')
 
         if len(invoices.data) == 0:
             raise P2k16UserException("No open invoices found.")
 
         # Get the customers's card
-        payment_methods = stripe.Customer.list_payment_methods(stripe_customer_id)
+        payment_methods = stripe.Customer.list_payment_methods(
+            stripe_customer_id)
 
         if len(payment_methods.data) == 0:
             raise P2k16UserException('No active credit card')
@@ -278,20 +309,23 @@ def member_retry_payment(account):
         for invoice in invoices.data:
             for pm in payment_methods.data:
                 try:
-                    invoice = stripe.Invoice.pay(invoice.id, payment_method=pm.id)
+                    invoice = stripe.Invoice.pay(
+                        invoice.id, payment_method=pm.id)
                 except stripe.error.StripeError:
                     # Unable to pay with this card.
                     pass
 
-                if invoice.paid == True:
+                if invoice.paid:
                     status = True
                     break
 
-    if status == False:
+    if not status:
         # We cannot reveal the reason for payment failure
-        raise P2k16UserException("Card declined or no valid payment methods defined.")
+        raise P2k16UserException(
+            "Card declined or no valid payment methods defined.")
 
     return status
+
 
 def member_get_details(account):
     # Get mapping from account to stripe_id
@@ -308,7 +342,9 @@ def member_get_details(account):
 
         if stripe_customer_id is not None:
             # Get customer object
-            cu = stripe.Customer.retrieve(stripe_customer_id, expand=['sources', 'subscriptions'])
+            cu = stripe.Customer.retrieve(
+                stripe_customer_id, expand=[
+                    'sources', 'subscriptions'])
 
             if len(cu.sources.data) > 0:
                 card = cu.sources.data[0]
@@ -344,9 +380,11 @@ def member_get_details(account):
         details['payments'] = payments
 
     except stripe.error.StripeError:
-        raise P2k16UserException("Error reading data from Stripe. Contact kasserer@bitraf.no if the problem persists.")
+        raise P2k16UserException(
+            "Error reading data from Stripe. Contact kasserer@bitraf.no if the problem persists.")
 
     return details
+
 
 def member_customer_portal(account: Account, base_url: str):
     """
@@ -358,7 +396,8 @@ def member_customer_portal(account: Account, base_url: str):
     stripe_customer_id = get_stripe_customer_id(account)
 
     if stripe_customer_id is None:
-        raise P2k16UserException('No billing information available. Create a subscription first.')
+        raise P2k16UserException(
+            'No billing information available. Create a subscription first.')
 
     return_url = base_url + '/#!/'
 
@@ -370,12 +409,17 @@ def member_customer_portal(account: Account, base_url: str):
         return {'portalUrl': session.url}
 
     except stripe.error.StripeError as e:
-            logger.error("Stripe error: " + repr(e.json_body))
+        logger.error("Stripe error: " + repr(e.json_body))
 
-            raise P2k16UserException("Stripe error. Contact kasserer@bitraf.no if the "
-                                 "problem persists.")
+        raise P2k16UserException(
+            "Stripe error. Contact kasserer@bitraf.no if the "
+            "problem persists.")
 
-def member_create_checkout_session(account: Account, base_url: str, price_id: int):
+
+def member_create_checkout_session(
+        account: Account,
+        base_url: str,
+        price_id: int):
     """
     Create a new subscription using Stripe Checkout / Billing
     :param account:
@@ -385,11 +429,12 @@ def member_create_checkout_session(account: Account, base_url: str, price_id: in
     """
     stripe_customer_id = get_stripe_customer_id(account)
 
-    # Existing customers should only use this flow if they have no subscriptions.
+    # Existing customers should only use this flow if they have no
+    # subscriptions.
     if stripe_customer_id is not None:
-          # Get customer object
+        # Get customer object
         cu = stripe.Customer.retrieve(stripe_customer_id, expand=[
-               'subscriptions'])
+            'subscriptions'])
 
         if len(cu.subscriptions.data) > 0:
             raise P2k16UserException("User is already subscribed.")
@@ -399,7 +444,7 @@ def member_create_checkout_session(account: Account, base_url: str, price_id: in
         stripe_customer_id = stripe.Customer.create(
             name=account.name,
             email=account.email
-            )
+        )
 
         # Store stripe customer in case checkout fails.
         stripe_customer = StripeCustomer(stripe_customer_id.id)
@@ -428,8 +473,8 @@ def member_create_checkout_session(account: Account, base_url: str, price_id: in
 
         return {'sessionId': session_id}
 
-
     except stripe.error.StripeError as e:
-            logger.error("Stripe error: " + repr(e.json_body))
+        logger.error("Stripe error: " + repr(e.json_body))
 
-            raise P2k16UserException("Stripe error. Contact kasserer@bitraf.no if the problem persists.")
+        raise P2k16UserException(
+            "Stripe error. Contact kasserer@bitraf.no if the problem persists.")

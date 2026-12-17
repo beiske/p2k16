@@ -17,10 +17,13 @@ registry = DataServiceTool("DoorDataService", "door-data-service.js", door)
 door_form = {
     "type": "object",
     "properties": {
-        "doors": {"type": "array", "minLength": 1, "items": {"type": "string"}},
+        "doors": {
+            "type": "array",
+            "minLength": 1,
+            "items": {
+                "type": "string"}},
     },
-    "required": ["doors"]
-}
+    "required": ["doors"]}
 
 
 @registry.route('/service/door/open', methods=['POST'])

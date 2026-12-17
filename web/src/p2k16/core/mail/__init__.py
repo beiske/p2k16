@@ -22,9 +22,12 @@ class Templates:
         env = Environment()
         loader = PackageLoader(__name__, package_path="")
 
-        self.send_password_recovery_t = loader.load(env, "send_password_recovery.html")  # type: Template
-        self.new_member_t = loader.load(env, "new_member.html")  # type: Template
-        self.membership_ended_t = loader.load(env, "membership_ended.html")  # type: Template
+        self.send_password_recovery_t = loader.load(
+            env, "send_password_recovery.html")  # type: Template
+        self.new_member_t = loader.load(
+            env, "new_member.html")  # type: Template
+        self.membership_ended_t = loader.load(
+            env, "membership_ended.html")  # type: Template
 
     def send_password_recovery(self, **kwargs):
         html = self.send_password_recovery_t.render(**kwargs)
@@ -58,8 +61,11 @@ def setup(cfg: Mapping[str, str]) -> Templates():
         except ValueError:
             logger.warning('Invalid port value: {}', port)
 
-    logger.info("Mail settings: membership_cc={}, smtp.host={}, smtp.port={}".
-                format(membership_cc, smtp_settings.get('host', "not set"), smtp_settings.get('port', "not set")))
+    logger.info(
+        "Mail settings: membership_cc={}, smtp.host={}, smtp.port={}". format(
+            membership_cc, smtp_settings.get(
+                'host', "not set"), smtp_settings.get(
+                'port', "not set")))
 
     return get_templates()  # Preload templates
 

@@ -28,7 +28,8 @@ tool_form = {
 def recent_events():
     from datetime import datetime, timedelta
     start = datetime.now() - timedelta(days=7)
-    return jsonify([e.to_dict() for e in event_management.get_tool_recent_events(start)])
+    return jsonify([e.to_dict()
+                   for e in event_management.get_tool_recent_events(start)])
 
 
 @registry.route('/service/tool/checkout', methods=['POST'])
@@ -54,6 +55,7 @@ def checkin_tool():
     db.session.commit()
     return data_tool_list()
 
+
 def tool_to_json(tool: ToolDescription):
     checkout = ToolCheckout.find_by_tool(tool)
 
@@ -70,13 +72,13 @@ def tool_to_json(tool: ToolDescription):
             "active": False,
         }
 
-
     return {**model_to_json(tool), **{
-        "name": tool.name, 
+        "name": tool.name,
         "description": tool.description,
         "circle": tool.circle.name,
         "checkout": checkout_model,
     }}
+
 
 @registry.route('/data/tool')
 def data_tool_list():
@@ -130,8 +132,13 @@ def _data_tool_save():
         tool.circle = circle
         tool.description = request.json["description"]
     else:
-        logger.info("Creating new tooldescription: {}".format(request.json["name"]))
-        tool = ToolDescription(request.json["name"], request.json["description"], circle)
+        logger.info(
+            "Creating new tooldescription: {}".format(
+                request.json["name"]))
+        tool = ToolDescription(
+            request.json["name"],
+            request.json["description"],
+            circle)
 
     db.session.add(tool)
     db.session.commit()

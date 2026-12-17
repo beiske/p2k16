@@ -68,7 +68,8 @@ def create():
         recipient = Account.find_account_by_username(recipient_username)
 
         if not recipient:
-            raise P2k16UserException("No such username: {}".format(recipient_username))
+            raise P2k16UserException(
+                "No such username: {}".format(recipient_username))
     else:
         recipient = account
 

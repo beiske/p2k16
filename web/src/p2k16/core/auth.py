@@ -17,7 +17,9 @@ class AuthenticatedAccount(flask_login.UserMixin):
         self.circles = circles
 
     def is_in_circle(self, circle_name: str):
-        return next((True for c in self.circles if c.name == circle_name), False)
+        return next(
+            (True for c in self.circles if c.name == circle_name),
+            False)
 
 
 @login_manager.user_loader
@@ -27,7 +29,8 @@ def account_loader(account_id):
     account = Account.find_account_by_id(account_id)
 
     if account is None:
-        logger.info("login_manager.user_loader: no such account".format(account_id))
+        logger.info(
+            "login_manager.user_loader: no such account".format(account_id))
         return
 
     # logger.info("login_manager.user_loader: Loaded account.id={}, account.username={}".

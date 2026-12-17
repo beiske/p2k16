@@ -12,7 +12,7 @@ class P2k16TestCase(TestCase):
     def setUp(self):
         logger.info("setUp")
         self.app = make_app()
-        
+
         # Set database URI before initializing db
         self.app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite://"
 
@@ -38,7 +38,11 @@ class AccountTest(P2k16TestCase):
         admin = Account('admin1', 'admin1@example.org', password='123')
         a1 = Account('account1', 'account1@example.org', password='123')
         a2 = Account('account2', 'account2@example.org', password='123')
-        c_admin = Circle('c-admin', 'Circle 1 Admins', False, CircleManagementStyle.SELF_ADMIN)
+        c_admin = Circle(
+            'c-admin',
+            'Circle 1 Admins',
+            False,
+            CircleManagementStyle.SELF_ADMIN)
         c = Circle('c', 'Circle 1', True, CircleManagementStyle.ADMIN_CIRCLE)
         c.admin_circle = c_admin
 
@@ -74,32 +78,39 @@ class AccountTest(P2k16TestCase):
         assert c.admin_circle is not None
         assert c.admin_circle.id == c_admin.id
 
-        # a2 trying to add a1 to c. C is managed by an admin circle (c_admin), a2 is not in c_admin.
+        # a2 trying to add a1 to c. C is managed by an admin circle (c_admin),
+        # a2 is not in c_admin.
         try:
             account_management.add_account_to_circle(a1, c, a2, "")
             session.flush()
             self.fail("expected exception")
         except P2k16UserException as e:
-            self.assertEqual(e.msg, "account2 is not in the admin circle (c-admin) for circle c")
+            self.assertEqual(
+                e.msg, "account2 is not in the admin circle (c-admin) for circle c")
 
         session.refresh(c)
         assert len(c.members) == 0
 
-        # admin trying to add a1 to c. C is managed by an admin circle (c_admin), admin is in c_admin.
+        # admin trying to add a1 to c. C is managed by an admin circle
+        # (c_admin), admin is in c_admin.
         with model_support.run_as(admin):
-            account_management.add_account_to_circle(a1, c, admin, "added by test-script admin")
+            account_management.add_account_to_circle(
+                a1, c, admin, "added by test-script admin")
 
         session.refresh(c)
         assert len(c.members) == 1
 
-        # admin trying to add a1 to c_admin. C_admin is managed by the circle's members, admin is in c_admin.
+        # admin trying to add a1 to c_admin. C_admin is managed by the circle's
+        # members, admin is in c_admin.
         with model_support.run_as(admin):
             account_management.add_account_to_circle(a1, c_admin, admin, "")
 
-        adminable_circles = account_management.get_circles_with_admin_access(admin.id)
+        adminable_circles = account_management.get_circles_with_admin_access(
+            admin.id)
         # Admin is a member of c_admin (SELF_ADMIN) and c_admin is the admin circle for c (ADMIN_CIRCLE)
         # So both circles should be returned
-        self.assertSetEqual({c.name for c in adminable_circles}, {"c-admin", "c"})
+        self.assertSetEqual(
+            {c.name for c in adminable_circles}, {"c-admin", "c"})
 
         session.refresh(c_admin)
         assert len(c_admin.members) == 2

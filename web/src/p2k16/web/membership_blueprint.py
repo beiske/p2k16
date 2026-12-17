@@ -20,7 +20,8 @@ def setup_stripe(cfg: Mapping[str, str]) -> None:
     stripe.api_key = cfg.get('STRIPE_SECRET_KEY')
     webhook_secret = cfg.get('STRIPE_WEBHOOK_SECRET', None)
 
-    # The API version routinely contains breaking changes and must be kept in sync with code/library.
+    # The API version routinely contains breaking changes and must be kept in
+    # sync with code/library.
     stripe.api_version = '2022-11-15'
 
 
@@ -42,7 +43,8 @@ def webhook():
     received_sig = request.headers.get('Stripe-Signature', None)
 
     try:
-        # In the stripe test api, we set the secret to test to disable the signature check
+        # In the stripe test api, we set the secret to test to disable the
+        # signature check
         if webhook_secret != 'test':
             event = stripe.Webhook.construct_event(
                 payload, received_sig, webhook_secret)

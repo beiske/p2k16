@@ -1,3 +1,4 @@
+from p2k16.web import badge_blueprint, core_blueprint, door_blueprint, tool_blueprint, membership_blueprint, label_blueprint, api_blueprint
 import logging
 import os
 from datetime import date
@@ -81,7 +82,8 @@ def _handle_p2k16_exception(msg, ex, is_user):
 @app.errorhandler(SQLAlchemyError)
 def handle_sqlalchemy_error(error: SQLAlchemyError):
     if isinstance(error, NoResultFound):
-        # This happens when Foo.query...one() is called and the object is not found.
+        # This happens when Foo.query...one() is called and the object is not
+        # found.
         msg = "Object not found"
         status_code = 404
     else:
@@ -141,7 +143,10 @@ def modified_by_mixing_before_request():
 
     account = cu.account
 
-    P2k16LoggingFilter.set(username=account.username, method=flask.request.method, path=flask.request.path)
+    P2k16LoggingFilter.set(
+        username=account.username,
+        method=flask.request.method,
+        path=flask.request.path)
 
     logger.info("before: request: account={}".format(account.username))
     model_support.push(account)
@@ -166,12 +171,14 @@ def _after_request(response, failed: bool):
         # logger.info("after: failed={}, request: {}".format(failed, type(response)))
         model_support.pop()
         if not model_support.is_empty():
-            raise P2k16TechnicalException("The model_support stack is not empty.")
+            raise P2k16TechnicalException(
+                "The model_support stack is not empty.")
 
     return response
 
 
-# We want dates to be ISO formatted: https://stackoverflow.com/a/43663918/245614
+# We want dates to be ISO formatted:
+# https://stackoverflow.com/a/43663918/245614
 
 class P2k16JSONEncoder(JSONEncoder):
     def default(self, obj):
@@ -197,7 +204,6 @@ app.config.door_client = door.create_client(app.config)
 app.config.tool_client = tool.create_client(app.config)
 app.config.label_client = label.create_client(app.config)
 
-from p2k16.web import badge_blueprint, core_blueprint, door_blueprint, tool_blueprint, membership_blueprint, label_blueprint, api_blueprint
 
 # Inject stripe config parameters
 membership_blueprint.setup_stripe(app.config)
@@ -214,7 +220,10 @@ app.register_blueprint(api_blueprint.api)
 _env = app.config.get("P2K16_ENV", None)
 
 if _env == "local":
-    for registry in [badge_blueprint.registry, core_blueprint.registry, door_blueprint.registry]:
+    for registry in [
+            badge_blueprint.registry,
+            core_blueprint.registry,
+            door_blueprint.registry]:
         with open(os.path.join(app.static_folder, registry.jsName), "w") as f:
             # print("app.static_folder={}".format(app.static_folder))
             f.write(registry.generate())
@@ -222,7 +231,8 @@ if _env == "local":
     with app.test_request_context():
         static = os.path.normpath(app.static_folder)
 
-        resource_hash_type = flask.current_app.config.get("RESOURCE_HASH_TYPE", None)
+        resource_hash_type = flask.current_app.config.get(
+            "RESOURCE_HASH_TYPE", None)
 
         try:
             flask.current_app.config["RESOURCE_HASH_TYPE"] = None

@@ -1,3 +1,6 @@
+from sqlalchemy import event
+from sqlalchemy_continuum import make_versioned
+from sqlalchemy_continuum.plugins import FlaskPlugin
 import enum
 import logging
 import uuid
@@ -18,8 +21,6 @@ logger = logging.getLogger(__name__)
 
 db = SQLAlchemy()
 
-from sqlalchemy_continuum.plugins import FlaskPlugin
-from sqlalchemy_continuum import make_versioned
 
 make_versioned(plugins=[FlaskPlugin()], user_cls=None)
 
@@ -132,7 +133,12 @@ class UpdatedByMixin(object):
 
 
 # This is probably the mixin you should use
-class DefaultMixin(P2k16Mixin, CreatedAtMixin, CreatedByMixin, UpdatedAtMixin, UpdatedByMixin):
+class DefaultMixin(
+        P2k16Mixin,
+        CreatedAtMixin,
+        CreatedByMixin,
+        UpdatedAtMixin,
+        UpdatedByMixin):
     pass
 
 
@@ -140,7 +146,8 @@ class ImmutableDefaultMixin(P2k16Mixin, CreatedAtMixin, CreatedByMixin):
     pass
 
 
-# This is the default Mixin without the CreatedBy/UpdatedBy mixins to prevent recursion.
+# This is the default Mixin without the CreatedBy/UpdatedBy mixins to
+# prevent recursion.
 class Account(P2k16Mixin, CreatedAtMixin, UpdatedAtMixin, db.Model):
     __tablename__ = 'account'
     __versioned__ = {}
@@ -208,7 +215,8 @@ class Account(P2k16Mixin, CreatedAtMixin, UpdatedAtMixin, db.Model):
             bs = bytes(self._password, 'utf-8')
             return flask_bcrypt.check_password_hash(bs, password)
         if self.password.startswith("$6$"):
-            # Use passlib for SHA-512 crypt (deprecated crypt module removed in Python 3.13)
+            # Use passlib for SHA-512 crypt (deprecated crypt module removed in
+            # Python 3.13)
             return sha512_crypt.verify(password, self._password)
         return False
 
@@ -225,19 +233,23 @@ class Account(P2k16Mixin, CreatedAtMixin, UpdatedAtMixin, db.Model):
 
     @staticmethod
     def find_account_by_username(username) -> Optional['Account']:
-        return Account.query.filter(func.lower(Account.username) == func.lower(username)).one_or_none()
+        return Account.query.filter(func.lower(
+            Account.username) == func.lower(username)).one_or_none()
 
     @staticmethod
     def get_by_username(username) -> "Account":
-        return Account.query.filter(func.lower(Account.username) == func.lower(username)).one()
+        return Account.query.filter(func.lower(
+            Account.username) == func.lower(username)).one()
 
     @staticmethod
     def find_account_by_email(email) -> Optional['Account']:
-        return Account.query.filter(func.lower(Account.email) == func.lower(email)).one_or_none()
+        return Account.query.filter(func.lower(
+            Account.email) == func.lower(email)).one_or_none()
 
     @staticmethod
     def find_account_by_reset_token(reset_token) -> Optional['Account']:
-        return Account.query.filter(Account.reset_token == reset_token).one_or_none()
+        return Account.query.filter(
+            Account.reset_token == reset_token).one_or_none()
 
     @staticmethod
     def all_user_accounts() -> List["Account"]:
@@ -259,13 +271,20 @@ class Circle(DefaultMixin, db.Model):
     _management_style = Column('management_style', String(50), nullable=False)
 
     admin_circle_id = Column("admin_circle", Integer, ForeignKey("circle.id"))
-    admin_circle = relationship("Circle", remote_side="Circle.id")  # type: Optional[Circle]
+    admin_circle = relationship(
+        "Circle", remote_side="Circle.id")  # type: Optional[Circle]
 
-    members = relationship("CircleMember", back_populates="circle",
-                           cascade="all, delete-orphan")  # type: List[CircleMember]
+    members = relationship(
+        "CircleMember",
+        back_populates="circle",
+        cascade="all, delete-orphan")  # type: List[CircleMember]
 
-    def __init__(self, name: str, description: str, comment_required_for_membership: bool,
-                 management_style: CircleManagementStyle):
+    def __init__(
+            self,
+            name: str,
+            description: str,
+            comment_required_for_membership: bool,
+            management_style: CircleManagementStyle):
         super().__init__()
         self.name = name
         self.description = description
@@ -284,7 +303,8 @@ class Circle(DefaultMixin, db.Model):
             comment = comment.strip()
 
         if self.comment_required_for_membership and len(comment) == 0:
-            raise P2k16UserException("This circle requires memberships to have a comment")
+            raise P2k16UserException(
+                "This circle requires memberships to have a comment")
 
         self.members.append(CircleMember(self, account, comment))
 
@@ -292,12 +312,16 @@ class Circle(DefaultMixin, db.Model):
         [self.members.remove(m) for m in self.members if m.account == account]
 
     def on_before_insert(self):
-        if self.management_style == CircleManagementStyle.SELF_ADMIN and len(self.members) == 0:
-            raise P2k16UserException("A new circle which is self-administrated must have at least one member")
+        if self.management_style == CircleManagementStyle.SELF_ADMIN and len(
+                self.members) == 0:
+            raise P2k16UserException(
+                "A new circle which is self-administrated must have at least one member")
 
     def on_before_update(self):
-        if self.management_style == CircleManagementStyle.SELF_ADMIN and len(self.members) == 0:
-            raise P2k16UserException("A circle which is self-administrated must have at least one member")
+        if self.management_style == CircleManagementStyle.SELF_ADMIN and len(
+                self.members) == 0:
+            raise P2k16UserException(
+                "A circle which is self-administrated must have at least one member")
 
     @staticmethod
     def find_by_id(_id) -> Optional["Circle"]:
@@ -338,8 +362,16 @@ class CircleMember(DefaultMixin, db.Model):
     __tablename__ = 'circle_member'
     __versioned__ = {}
 
-    circle_id = Column("circle", Integer, ForeignKey('circle.id'), nullable=False)
-    account_id = Column("account", Integer, ForeignKey('account.id'), nullable=False)
+    circle_id = Column(
+        "circle",
+        Integer,
+        ForeignKey('circle.id'),
+        nullable=False)
+    account_id = Column(
+        "account",
+        Integer,
+        ForeignKey('account.id'),
+        nullable=False)
     comment = Column("comment", String(200))
 
     db.UniqueConstraint(circle_id, account_id)
@@ -354,7 +386,8 @@ class CircleMember(DefaultMixin, db.Model):
         self.comment = comment
 
     def __repr__(self):
-        return '<CircleMember:%s, circle=%s, account=%s>' % (self.id, self.circle_id, self.account_id)
+        return '<CircleMember:%s, circle=%s, account=%s>' % (
+            self.id, self.circle_id, self.account_id)
 
 
 class Event(ImmutableDefaultMixin, db.Model):
@@ -376,9 +409,20 @@ class Event(ImmutableDefaultMixin, db.Model):
     text4 = Column(String(100))
     text5 = Column(String(100))
 
-    def __init__(self, domain: str, name: str,
-                 int1: int = None, int2: int = None, int3: int = None, int4: int = None, int5: int = None,
-                 text1: str = None, text2: str = None, text3: str = None, text4: str = None, text5: str = None):
+    def __init__(
+            self,
+            domain: str,
+            name: str,
+            int1: int = None,
+            int2: int = None,
+            int3: int = None,
+            int4: int = None,
+            int5: int = None,
+            text1: str = None,
+            text2: str = None,
+            text3: str = None,
+            text4: str = None,
+            text5: str = None):
         super().__init__()
 
         self.domain = domain
@@ -395,7 +439,8 @@ class Event(ImmutableDefaultMixin, db.Model):
         self.text5 = text5
 
     def __repr__(self):
-        return '<Event:%r, created_by=%s, domain=%s, name=%s>' % (self.id, self.created_by_id, self.domain, self.name)
+        return '<Event:%r, created_by=%s, domain=%s, name=%s>' % (
+            self.id, self.created_by_id, self.domain, self.name)
 
 
 class Membership(DefaultMixin, db.Model):
@@ -440,9 +485,12 @@ class StripePayment(DefaultMixin, db.Model):
 
     @staticmethod
     def is_account_paying_member(account_id):
-        return StripePayment.query. \
-                   filter(StripePayment.created_by_id == account_id,
-                          StripePayment.end_date >= (datetime.utcnow() - timedelta(days=1))).count() > 0
+        return StripePayment.query. filter(
+            StripePayment.created_by_id == account_id,
+            StripePayment.end_date >= (
+                datetime.utcnow() -
+                timedelta(
+                    days=1))).count() > 0
 
 
 class StripeCustomer(DefaultMixin, db.Model):
@@ -467,10 +515,15 @@ class Company(DefaultMixin, db.Model):
     name = Column(String(50), unique=True, nullable=False)
     active = Column(Boolean, nullable=False)
 
-    contact_id = Column("contact", Integer, ForeignKey('account.id'), nullable=False)
+    contact_id = Column(
+        "contact",
+        Integer,
+        ForeignKey('account.id'),
+        nullable=False)
     contact = relationship("Account", foreign_keys=[contact_id])
 
-    employees = relationship("CompanyEmployee")  # type: Iterable[CompanyEmployee]
+    # type: Iterable[CompanyEmployee]
+    employees = relationship("CompanyEmployee")
 
     def __init__(self, name, contact: Account, active: bool):
         super().__init__()
@@ -500,19 +553,27 @@ class Company(DefaultMixin, db.Model):
     @staticmethod
     def is_account_employed(account_id: int) -> bool:
         return Company.query. \
-                   join(Company.employees). \
-                   filter(Company.active). \
-                   filter(CompanyEmployee.account_id == account_id) \
-                   .count() > 0
+            join(Company.employees). \
+            filter(Company.active). \
+            filter(CompanyEmployee.account_id == account_id) \
+            .count() > 0
 
 
 class CompanyEmployee(DefaultMixin, db.Model):
     __tablename__ = 'company_employee'
     __versioned__ = {}
 
-    company_id = Column("company", Integer, ForeignKey('company.id'), nullable=False)
+    company_id = Column(
+        "company",
+        Integer,
+        ForeignKey('company.id'),
+        nullable=False)
     company = relationship("Company", foreign_keys=[company_id])
-    account_id = Column("account", Integer, ForeignKey('account.id'), nullable=False)
+    account_id = Column(
+        "account",
+        Integer,
+        ForeignKey('account.id'),
+        nullable=False)
     account = relationship("Account", foreign_keys=[account_id])
 
     def __init__(self, company: Company, account: Account):
@@ -521,10 +582,13 @@ class CompanyEmployee(DefaultMixin, db.Model):
         self.account_id = account.id
 
     def __repr__(self):
-        return '<CompanyEmployee:%r, company=%r, account=%r>' % (self.id, self.company_id, self.account_id)
+        return '<CompanyEmployee:%r, company=%r, account=%r>' % (
+            self.id, self.company_id, self.account_id)
 
     @staticmethod
-    def find_by_company_and_account(company_id: int, account_id: int) -> Optional['CompanyEmployee']:
+    def find_by_company_and_account(
+            company_id: int,
+            account_id: int) -> Optional['CompanyEmployee']:
         return CompanyEmployee.query. \
             filter(CompanyEmployee.company_id == company_id,
                    CompanyEmployee.account_id == account_id) \
@@ -546,7 +610,11 @@ class BadgeDescription(DefaultMixin, db.Model):
     icon = Column(String(50), nullable=True)
     color = Column(String(50), nullable=True)
 
-    certification_circle_id = Column("certification_circle", Integer, ForeignKey('circle.id'), nullable=True)
+    certification_circle_id = Column(
+        "certification_circle",
+        Integer,
+        ForeignKey('circle.id'),
+        nullable=True)
     certification_circle = relationship("Circle")
 
     def __init__(self, title: str):
@@ -563,15 +631,33 @@ class AccountBadge(DefaultMixin, db.Model):
     __tablename__ = 'account_badge'
     __versioned__ = {}
 
-    account_id = Column("account", Integer, ForeignKey('account.id'), nullable=False)
+    account_id = Column(
+        "account",
+        Integer,
+        ForeignKey('account.id'),
+        nullable=False)
     account = relationship("Account", foreign_keys=[account_id])
-    description_id = Column("badge_description", Integer, ForeignKey('badge_description.id'), nullable=False)
-    description = relationship("BadgeDescription", foreign_keys=[description_id])
+    description_id = Column(
+        "badge_description",
+        Integer,
+        ForeignKey('badge_description.id'),
+        nullable=False)
+    description = relationship(
+        "BadgeDescription",
+        foreign_keys=[description_id])
 
-    awarded_by_id = Column("awarded_by", Integer, ForeignKey('account.id'), nullable=False)
+    awarded_by_id = Column(
+        "awarded_by",
+        Integer,
+        ForeignKey('account.id'),
+        nullable=False)
     awarded_by = relationship("Account", foreign_keys=[awarded_by_id])
 
-    def __init__(self, account: Account, awarded_by: Account, description: BadgeDescription):
+    def __init__(
+            self,
+            account: Account,
+            awarded_by: Account,
+            description: BadgeDescription):
         super().__init__()
         self.account_id = account.id
         self.awarded_by = awarded_by
@@ -588,7 +674,8 @@ class ToolDescription(DefaultMixin, db.Model):
     name = Column(String(50), nullable=False)
     description = Column(String(1000))
     circle_id = Column("circle", Integer, ForeignKey("circle.id"))
-    circle = relationship("Circle", remote_side="Circle.id")  # type: Optional[Circle]
+    # type: Optional[Circle]
+    circle = relationship("Circle", remote_side="Circle.id")
 
     def __init__(self, name: str, description: str, circle: Circle):
         super().__init__()
@@ -598,22 +685,37 @@ class ToolDescription(DefaultMixin, db.Model):
 
     @staticmethod
     def find_by_id(_id) -> Optional['ToolDescription']:
-        return ToolDescription.query.filter(ToolDescription.id == _id).one_or_none()
+        return ToolDescription.query.filter(
+            ToolDescription.id == _id).one_or_none()
 
 
 class ToolCheckout(DefaultMixin, db.Model):
     __tablename__ = 'tool_checkout'
     __versioned__ = {}
 
-    tool_description_id = Column("tool_description", Integer, ForeignKey('tool_description.id'), nullable=False)
-    tool_description = relationship("ToolDescription", foreign_keys=[tool_description_id])
+    tool_description_id = Column(
+        "tool_description",
+        Integer,
+        ForeignKey('tool_description.id'),
+        nullable=False)
+    tool_description = relationship(
+        "ToolDescription",
+        foreign_keys=[tool_description_id])
 
-    account_id = Column("account", Integer, ForeignKey('account.id'), nullable=False)
+    account_id = Column(
+        "account",
+        Integer,
+        ForeignKey('account.id'),
+        nullable=False)
     account = relationship("Account", foreign_keys=[account_id])
 
     started = Column(DateTime, nullable=True)
 
-    def __init__(self, tool: ToolDescription, account: Account, started: DateTime):
+    def __init__(
+            self,
+            tool: ToolDescription,
+            account: Account,
+            started: DateTime):
         super().__init__()
         self.tool_description = tool
         self.account = account
@@ -621,10 +723,8 @@ class ToolCheckout(DefaultMixin, db.Model):
 
     @staticmethod
     def find_by_tool(_tool) -> Optional['ToolCheckout']:
-        return ToolCheckout.query.filter(ToolCheckout.tool_description_id == _tool.id).one_or_none()
-
-
-from sqlalchemy import event
+        return ToolCheckout.query.filter(
+            ToolCheckout.tool_description_id == _tool.id).one_or_none()
 
 
 @event.listens_for(db.session, 'before_flush')

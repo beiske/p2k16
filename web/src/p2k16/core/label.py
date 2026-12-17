@@ -10,6 +10,7 @@ from p2k16.core.models import db, Account, Circle, Event, Company, ToolDescripti
 
 logger = logging.getLogger(__name__)
 
+
 class DummyClient(object):
     pass
 
@@ -24,7 +25,9 @@ class LabelClient(object):
         self.prefix = cfg["MQTT_PREFIX_LABEL"]
 
         logger.info("Connecting to {}:{}".format(host, port))
-        logger.info("config: username={}, prefix={}".format(username, self.prefix))
+        logger.info(
+            "config: username={}, prefix={}".format(
+                username, self.prefix))
 
         keep_alive = 60
         c = mqtt.Client()
@@ -37,21 +40,25 @@ class LabelClient(object):
         self._client = c
 
     def _mqtt_topic(self, action):
-        return '/'.join([self.prefix,  action])
-
+        return '/'.join([self.prefix, action])
 
     def print_box_label(self, account: Account):
         logger.info("Printing box label for account={}".format(account))
 
         topic = self._mqtt_topic(action='print_box')
         payload = json.dumps({"username": account.username,
-            "id": account.id, "name": account.name, "phone": account.phone, "email": account.email})
+                              "id": account.id,
+                              "name": account.name,
+                              "phone": account.phone,
+                              "email": account.email})
 
         logger.info("sending mqtt: {}".format(payload))
         self._client.publish(topic, payload)
 
+
 def create_client(cfg: Mapping[str, str]) -> LabelClient:
     if "MQTT_HOST" not in cfg:
-        logger.info("No MQTT host configured for label, not starting label mqtt client")
+        logger.info(
+            "No MQTT host configured for label, not starting label mqtt client")
         return DummyClient()
     return LabelClient(cfg)
