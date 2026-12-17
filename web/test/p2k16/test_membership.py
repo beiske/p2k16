@@ -15,6 +15,8 @@ class AccountTest(TestCase):
 
     def create_app(self):
         app = make_app()
+        # Ensure database URI is set before db.init_app()
+        app.config["SQLALCHEMY_DATABASE_URI"] = self.SQLALCHEMY_DATABASE_URI
         db.init_app(app)
         return app
 

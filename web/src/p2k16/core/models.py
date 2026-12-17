@@ -1,4 +1,3 @@
-import crypt
 import enum
 import logging
 import uuid
@@ -8,6 +7,7 @@ from typing import Optional, List, Iterable
 
 import flask_bcrypt
 from flask_sqlalchemy import SQLAlchemy
+from passlib.hash import sha512_crypt
 from p2k16.core import P2k16TechnicalException, P2k16UserException
 from sqlalchemy import Column, DateTime, Integer, String, ForeignKey, Numeric, Boolean, Sequence, event, func
 from sqlalchemy.ext.declarative import declared_attr
@@ -208,9 +208,8 @@ class Account(P2k16Mixin, CreatedAtMixin, UpdatedAtMixin, db.Model):
             bs = bytes(self._password, 'utf-8')
             return flask_bcrypt.check_password_hash(bs, password)
         if self.password.startswith("$6$"):
-            salt = self.password
-            crypted = crypt.crypt(password, salt)
-            return crypted == self._password
+            # Use passlib for SHA-512 crypt (deprecated crypt module removed in Python 3.13)
+            return sha512_crypt.verify(password, self._password)
         return False
 
     def __repr__(self):

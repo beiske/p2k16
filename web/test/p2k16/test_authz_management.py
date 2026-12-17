@@ -13,12 +13,12 @@ class P2k16TestCase(TestCase):
         logger.info("setUp")
         self.app = make_app()
 
+        # Set database URI before initializing db
+        self.app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite://"
 
         door.doors["test-door-1"] = door.MqttDoor("test-door-1", 1, {"door"}, "test-door-1/open", None)
         door.doors["test-door-2"] = door.MqttDoor("test-door-2", 1, {"bv9-chemist"}, "test-door-2/open", None)
         door.doors["test-door-3"] = door.MqttDoor("test-door-3", 1, {"other-circle"}, "test-door-3/open", None)
-
-        self.app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite://"
 
         self._ctx = self.app.test_request_context()
         self._ctx.push()
@@ -60,37 +60,35 @@ class DoorAccessTest(P2k16TestCase):
         c_door = Circle('door', 'Door access', False, CircleManagementStyle.SELF_ADMIN)
         c_chemistry = Circle('bv9-chemist', 'BV9: Chemist', False, CircleManagementStyle.SELF_ADMIN)
 
-        with session.begin(subtransactions=True):
-            with model_support.run_as(a1):
-                c_door.add_member(a1, "")
-                c_chemistry.add_member(a1, "")
-                c_door.add_member(a2, "")
-                session.add_all([c_door, c_chemistry])
-                session.flush()
-                logger.info("Setup done")
+        with model_support.run_as(a1):
+            c_door.add_member(a1, "")
+            c_chemistry.add_member(a1, "")
+            c_door.add_member(a2, "")
+            session.add_all([c_door, c_chemistry])
+            session.flush()
+            logger.info("Setup done")
 
-        with session.begin(subtransactions=True):
-            # a1 is paying member
-            assert StripePayment.is_account_paying_member(a1.id) is True
-            assert authz_management.can_haz_door_access(a1, [door.doors["test-door-1"]]) is True
-            assert authz_management.can_haz_door_access(a1, [door.doors["test-door-2"]]) is True
-            assert authz_management.can_haz_door_access(a1, [door.doors["test-door-3"]]) is False
-            assert authz_management.can_haz_door_access(a1, [
-                door.doors["test-door-2"],
-                door.doors["test-door-1"],
-            ]) is True
-            assert authz_management.can_haz_door_access(a1, [
-                door.doors["test-door-3"],
-                door.doors["test-door-1"],
-            ]) is False
+        # a1 is paying member
+        assert StripePayment.is_account_paying_member(a1.id) is True
+        assert authz_management.can_haz_door_access(a1, [door.doors["test-door-1"]]) is True
+        assert authz_management.can_haz_door_access(a1, [door.doors["test-door-2"]]) is True
+        assert authz_management.can_haz_door_access(a1, [door.doors["test-door-3"]]) is False
+        assert authz_management.can_haz_door_access(a1, [
+            door.doors["test-door-2"],
+            door.doors["test-door-1"],
+        ]) is True
+        assert authz_management.can_haz_door_access(a1, [
+            door.doors["test-door-3"],
+            door.doors["test-door-1"],
+        ]) is False
 
-            # a2 is paying member, but not member of bv9-chemist circle
-            assert authz_management.can_haz_door_access(a2, [door.doors["test-door-1"]]) is True
-            assert authz_management.can_haz_door_access(a2, [door.doors["test-door-2"]]) is False
-            assert authz_management.can_haz_door_access(a2, [door.doors["test-door-3"]]) is False
+        # a2 is paying member, but not member of bv9-chemist circle
+        assert authz_management.can_haz_door_access(a2, [door.doors["test-door-1"]]) is True
+        assert authz_management.can_haz_door_access(a2, [door.doors["test-door-2"]]) is False
+        assert authz_management.can_haz_door_access(a2, [door.doors["test-door-3"]]) is False
 
-            # a3 is not a paying member
-            assert authz_management.can_haz_door_access(a3, [door.doors["test-door-1"]]) is False
-            assert authz_management.can_haz_door_access(a3, [door.doors["test-door-2"]]) is False
-            assert authz_management.can_haz_door_access(a3, [door.doors["test-door-3"]]) is False
+        # a3 is not a paying member
+        assert authz_management.can_haz_door_access(a3, [door.doors["test-door-1"]]) is False
+        assert authz_management.can_haz_door_access(a3, [door.doors["test-door-2"]]) is False
+        assert authz_management.can_haz_door_access(a3, [door.doors["test-door-3"]]) is False
 
